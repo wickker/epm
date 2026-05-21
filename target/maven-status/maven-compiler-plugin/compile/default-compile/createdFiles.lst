@@ -1,0 +1,5 @@
+com/truewatch/epm/app/JaxRsApplication.class
+com/truewatch/epm/resource/UserResource.class
+com/truewatch/epm/repository/UserRepository.class
+com/truewatch/epm/app/EntityManagerProducer.class
+com/truewatch/epm/entity/User.class

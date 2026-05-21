@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="http://xmlns.jcp.org/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/persistence
+             http://xmlns.jcp.org/xml/ns/persistence/persistence_2_2.xsd"
+             version="2.2">
+
+    <!--
+        RESOURCE_LOCAL = app manages transactions (not the WildFly JTA container).
+        This keeps the setup self-contained and avoids needing a datasource
+        configured in standalone.xml for Phase 0 (Mac local dev).
+
+        For Phase 3 (EC2 Windows), this will be switched to JTA + Agroal datasource.
+
+        Connection string:
+          - Mac:     Azure SQL Edge in Docker on localhost:1433
+          - Windows: SQL Server Developer 2019 on localhost:1433
+          Both use the same defaults from the setup guide.
+    -->
+    <persistence-unit name="epmPU" transaction-type="RESOURCE_LOCAL">
+        <class>com.truewatch.epm.entity.User</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <!-- JDBC connection -->
+            <property name="javax.persistence.jdbc.driver"
+                      value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
+            <property name="javax.persistence.jdbc.url"
+                      value="jdbc:sqlserver://localhost:1433;databaseName=epm_poc;encrypt=false;trustServerCertificate=true"/>
+            <property name="javax.persistence.jdbc.user" value="sa"/>
+            <property name="javax.persistence.jdbc.password" value="EpmPoc123!"/>
+
+            <!-- Hibernate settings -->
+            <property name="hibernate.dialect"
+                      value="org.hibernate.dialect.SQLServer2012Dialect"/>
+            <!-- auto creates/updates the users table on startup -->
+            <property name="hibernate.hbm2ddl.auto" value="update"/>
+            <property name="hibernate.show_sql" value="true"/>
+            <property name="hibernate.format_sql" value="false"/>
+        </properties>
+    </persistence-unit>
+
+</persistence>

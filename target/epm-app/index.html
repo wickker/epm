@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPM POC — TrueWatch Demo</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, sans-serif; background: #F5F5F5; color: #1A1A2E; }
+
+        header {
+            background: #1A1A2E;
+            color: white;
+            padding: 16px 32px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        header h1 { font-size: 20px; }
+        header span { font-size: 13px; color: #aaa; }
+
+        .container { max-width: 1100px; margin: 32px auto; padding: 0 24px; }
+
+        section { background: white; border-radius: 8px; padding: 24px; margin-bottom: 24px;
+                  box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        h2 { font-size: 16px; color: #6A1B99; margin-bottom: 16px;
+             border-left: 4px solid #EE0633; padding-left: 10px; }
+
+        /* Form */
+        .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        input[type=text], input[type=email] {
+            padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;
+            font-size: 14px; flex: 1; min-width: 160px;
+        }
+
+        /* Buttons */
+        button {
+            padding: 8px 18px; border: none; border-radius: 4px;
+            cursor: pointer; font-size: 14px; font-weight: 600; color: white;
+        }
+        .btn-dark    { background: #1A1A2E; }
+        .btn-red     { background: #EE0633; }
+        .btn-purple  { background: #6A1B99; }
+        .btn-orange  { background: #E65100; }
+        .btn-small   { padding: 4px 10px; font-size: 12px; }
+        button:hover { opacity: 0.85; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        thead tr { background: #1A1A2E; color: white; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; }
+        tbody tr:hover { background: #F9F0FF; }
+
+        /* Demo grid */
+        .demo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+        }
+        .demo-card {
+            border: 1px solid #E0E0E0; border-radius: 6px; padding: 16px;
+        }
+        .demo-card h3 { font-size: 14px; margin-bottom: 6px; }
+        .demo-card p  { font-size: 12px; color: #666; margin-bottom: 12px; line-height: 1.5; }
+
+        .tag {
+            display: inline-block; padding: 2px 8px; border-radius: 10px;
+            font-size: 11px; font-weight: bold; margin-bottom: 8px;
+        }
+        .confirmed   { background: #E8F5E9; color: #1B5E20; }
+        .inferred    { background: #FFF8E1; color: #E65100; }
+        .proving     { background: #FCE4EC; color: #880E4F; }
+
+        /* Response box */
+        #result {
+            background: #1A1A2E; color: #69FF47; padding: 16px;
+            border-radius: 6px; font-family: monospace; font-size: 13px;
+            white-space: pre-wrap; min-height: 80px; max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .spinner { display: none; }
+        .loading .spinner { display: inline; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>EPM POC — TrueWatch Demo App</h1>
+        <span>WildFly 26 &nbsp;·&nbsp; SQL Server &nbsp;·&nbsp; DataKit + DDTrace</span>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- CRUD -->
+    <section>
+        <h2>Users CRUD</h2>
+        <div class="form-row" style="margin-bottom: 16px;">
+            <input type="text"  id="name"       placeholder="Name" />
+            <input type="email" id="email"      placeholder="Email" />
+            <input type="text"  id="department" placeholder="Department" />
+            <input type="hidden" id="editingId" value="" />
+            <button class="btn-dark"   id="submitBtn" onclick="submitUser()">＋ Create</button>
+            <button class="btn-purple" onclick="cancelEdit()">✕ Cancel</button>
+            <button class="btn-purple" onclick="loadUsers()">↻ Refresh</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th><th>Name</th><th>Email</th>
+                    <th>Department</th><th>Created At</th><th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="usersList">
+                <tr><td colspan="6" style="color:#999; text-align:center;">Loading...</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <!-- Demo Endpoints -->
+    <section>
+        <h2>Demo Endpoints — TrueWatch Test Cases</h2>
+        <div class="demo-grid">
+
+            <div class="demo-card">
+                <span class="tag confirmed">TC1 · Confirmed</span>
+                <h3>Slow Query (DB-layer)</h3>
+                <p>Runs <code>WAITFOR DELAY '00:00:05'</code> in SQL Server.<br>
+                   DDTrace captures this as a ~5000ms <code>db</code> span.<br>
+                   Triggers a query duration alert in TrueWatch.</p>
+                <button class="btn-purple" onclick="callDemo('/api/users/slow', 'TC1')">Run TC1 — Slow Query</button>
+            </div>
+
+            <div class="demo-card">
+                <span class="tag inferred">TC2 · Inferred</span>
+                <h3>App Slowness (App-layer)</h3>
+                <p><code>Thread.sleep(3000)</code> inside JAX-RS handler.<br>
+                   Shows as a slow HTTP span with no slow DB child span.<br>
+                   Visible in APM P95 latency chart.</p>
+                <button class="btn-purple" onclick="callDemo('/api/users/slow-app', 'TC2-slow')">Run TC2 — Slow App</button>
+            </div>
+
+            <div class="demo-card">
+                <span class="tag inferred">TC2 · Inferred</span>
+                <h3>Forced Error</h3>
+                <p>Throws <code>RuntimeException</code> — returns HTTP 500.<br>
+                   DDTrace marks the span as error.<br>
+                   Bumps error rate in APM service dashboard.</p>
+                <button class="btn-red" onclick="callDemo('/api/users/error', 'TC2-error')">Run TC2 — Force Error</button>
+            </div>
+
+            <div class="demo-card">
+                <span class="tag confirmed">TC3 · Confirmed</span>
+                <h3>Full Trace Correlation</h3>
+                <p>Creates a user → generates HTTP → JAX-RS → JPA → SQL span chain.<br>
+                   Open the trace in TrueWatch APM to see all layers on one timeline.</p>
+                <button class="btn-dark" onclick="createDemoUser()">Run TC3 — Full Trace</button>
+            </div>
+
+            <div class="demo-card">
+                <span class="tag proving">TC4 · Proving</span>
+                <h3>Connection Pool Stress</h3>
+                <p>Holds 15 DB connections open for 10 seconds.<br>
+                   On Windows with Agroal: <code>WaitCount</code> spikes in JMX metrics.<br>
+                   DataKit scrapes and alerts on pool exhaustion.</p>
+                <button class="btn-orange" onclick="callDemo('/api/users/stress', 'TC4')">Run TC4 — Pool Stress</button>
+            </div>
+
+            <div class="demo-card">
+                <span class="tag proving">TC5 · Proving</span>
+                <h3>Thread Deadlock</h3>
+                <p>Creates a classic Java deadlock (two threads, reversed locks).<br>
+                   <code>jvm_threads.BlockedThreadCount</code> rises → TrueWatch alert → webhook → jstack.<br>
+                   ⚠️ Run once per session. Restart WildFly to clear.</p>
+                <button class="btn-red" onclick="callDemo('/api/users/deadlock', 'TC5')">Run TC5 — Deadlock</button>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Response -->
+    <section>
+        <h2>Response</h2>
+        <div id="result">Waiting for a request...</div>
+    </section>
+
+</div>
+
+<script>
+    const BASE = '/epm-app';
+
+    async function loadUsers() {
+        try {
+            const res  = await fetch(`${BASE}/api/users`);
+            const data = await res.json();
+            const tbody = document.getElementById('usersList');
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="color:#999;text-align:center">No users yet — create one above</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(u => `
+                <tr>
+                    <td>${u.id}</td>
+                    <td>${u.name}</td>
+                    <td>${u.email}</td>
+                    <td>${u.department || '—'}</td>
+                    <td>${u.createdAt ? u.createdAt.toString().replace('T', ' ') : '—'}</td>
+                    <td>
+                        <button class="btn-dark btn-small" onclick="editUser(${u.id}, '${u.name}', '${u.email}', '${u.department || ''}')">Edit</button>
+                        <button class="btn-red btn-small"  onclick="deleteUser(${u.id})">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) {
+            showResult(`ERROR loading users:\n${e.message}`);
+        }
+    }
+
+    function editUser(id, name, email, department) {
+        document.getElementById('editingId').value    = id;
+        document.getElementById('name').value         = name;
+        document.getElementById('email').value        = email;
+        document.getElementById('department').value   = department;
+        document.getElementById('submitBtn').textContent  = '✎ Update';
+        document.getElementById('submitBtn').className    = 'btn-orange';
+        document.getElementById('name').focus();
+        showResult(`Editing user ID ${id} — change fields above and click Update.`);
+    }
+
+    function cancelEdit() {
+        document.getElementById('editingId').value   = '';
+        document.getElementById('name').value        = '';
+        document.getElementById('email').value       = '';
+        document.getElementById('department').value  = '';
+        document.getElementById('submitBtn').textContent = '＋ Create';
+        document.getElementById('submitBtn').className   = 'btn-dark';
+    }
+
+    async function submitUser() {
+        const id   = document.getElementById('editingId').value;
+        const user = {
+            name:       document.getElementById('name').value.trim(),
+            email:      document.getElementById('email').value.trim(),
+            department: document.getElementById('department').value.trim()
+        };
+        if (!user.name || !user.email) { showResult('ERROR: Name and Email are required.'); return; }
+
+        const start = Date.now();
+        if (id) {
+            // UPDATE
+            const res  = await fetch(`${BASE}/api/users/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(user)
+            });
+            const data = await res.json();
+            showResult(`PUT /api/users/${id}  →  HTTP ${res.status}  (${Date.now()-start}ms)\n\n${fmt(data)}`);
+            cancelEdit();
+        } else {
+            // CREATE
+            const res  = await fetch(`${BASE}/api/users`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(user)
+            });
+            const data = await res.json();
+            showResult(`POST /api/users  →  HTTP ${res.status}  (${Date.now()-start}ms)\n\n${fmt(data)}`);
+        }
+        loadUsers();
+    }
+
+    async function createUser() { await submitUser(); }
+
+    async function deleteUser(id) {
+        const res = await fetch(`${BASE}/api/users/${id}`, { method: 'DELETE' });
+        showResult(`DELETE /api/users/${id}  →  HTTP ${res.status}`);
+        loadUsers();
+    }
+
+    async function callDemo(path, label) {
+        showResult(`[${label}]  GET ${path}\nRunning — this may take a few seconds...`);
+        const start = Date.now();
+        try {
+            const res  = await fetch(`${BASE}${path}`);
+            const text = await res.text();
+            const ms   = Date.now() - start;
+            let body;
+            try { body = fmt(JSON.parse(text)); } catch { body = text; }
+            showResult(`[${label}]  GET ${path}\nHTTP ${res.status}  ·  ${ms}ms\n\n${body}`);
+        } catch (e) {
+            showResult(`[${label}]  ERROR:\n${e.message}`);
+        }
+    }
+
+    async function createDemoUser() {
+        const user = {
+            name:       'TC3 Demo User',
+            email:      `tc3_${Date.now()}@demo.com`,
+            department: 'Finance'
+        };
+        const start = Date.now();
+        const res   = await fetch(`${BASE}/api/users`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(user)
+        });
+        const data = await res.json();
+        const ms   = Date.now() - start;
+        showResult(
+            `[TC3]  POST /api/users  →  HTTP ${res.status}  ·  ${ms}ms\n` +
+            `Trace propagated: HTTP  →  JAX-RS  →  JPA  →  SQL INSERT\n` +
+            `Check TrueWatch APM → Traces to see the full flame graph.\n\n` +
+            fmt(data)
+        );
+        loadUsers();
+    }
+
+    function showResult(text) {
+        document.getElementById('result').textContent = text;
+    }
+
+    function fmt(obj) {
+        return JSON.stringify(obj, null, 2);
+    }
+
+    window.onload = () => loadUsers();
+</script>
+</body>
+</html>
