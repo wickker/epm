@@ -3,14 +3,17 @@ package com.truewatch.epm.repository;
 import com.truewatch.epm.entity.User;
 
 import javax.enterprise.context.RequestScoped;
-import javax.inject.Inject;
 import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+import javax.transaction.Transactional;
 import java.util.List;
 
 @RequestScoped
 public class UserRepository {
 
-    @Inject
+    // Container-managed EntityManager — WildFly handles the lifecycle,
+    // transaction enlistment, and connection pool (Agroal) under the hood.
+    @PersistenceContext(unitName = "epmPU")
     private EntityManager em;
 
     public List<User> findAll() {
@@ -22,52 +25,28 @@ public class UserRepository {
         return em.find(User.class, id);
     }
 
+    @Transactional
     public User save(User user) {
-        em.getTransaction().begin();
-        try {
-            em.persist(user);
-            em.getTransaction().commit();
-            return user;
-        } catch (Exception e) {
-            em.getTransaction().rollback();
-            throw e;
-        }
+        em.persist(user);
+        return user;
     }
 
+    @Transactional
     public User update(Long id, User updated) {
-        em.getTransaction().begin();
-        try {
-            User existing = em.find(User.class, id);
-            if (existing == null) {
-                em.getTransaction().rollback();
-                return null;
-            }
-            existing.setName(updated.getName());
-            existing.setEmail(updated.getEmail());
-            existing.setDepartment(updated.getDepartment());
-            em.merge(existing);
-            em.getTransaction().commit();
-            return existing;
-        } catch (Exception e) {
-            em.getTransaction().rollback();
-            throw e;
-        }
+        User existing = em.find(User.class, id);
+        if (existing == null) return null;
+        existing.setName(updated.getName());
+        existing.setEmail(updated.getEmail());
+        existing.setDepartment(updated.getDepartment());
+        // Entity is managed — changes flush automatically on tx commit
+        return existing;
     }
 
+    @Transactional
     public boolean delete(Long id) {
-        em.getTransaction().begin();
-        try {
-            User user = em.find(User.class, id);
-            if (user == null) {
-                em.getTransaction().rollback();
-                return false;
-            }
-            em.remove(user);
-            em.getTransaction().commit();
-            return true;
-        } catch (Exception e) {
-            em.getTransaction().rollback();
-            throw e;
-        }
+        User user = em.find(User.class, id);
+        if (user == null) return false;
+        em.remove(user);
+        return true;
     }
 }

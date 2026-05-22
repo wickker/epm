@@ -1,27 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Two things this file does:
+    WildFly JPA subsystem now manages the persistence unit via the
+    EPMDataSource JNDI datasource defined in standalone.xml.
 
-    1. Excludes WildFly's JPA subsystem from processing this deployment.
-       Without this, WildFly intercepts our persistence unit and injects its
-       own default H2 datasource, ignoring our javax.persistence.jdbc.* properties.
-       Our EntityManagerProducer manages the EntityManagerFactory manually,
-       so we don't need WildFly's JPA integration.
-
-    2. Ensures the MSSQL JDBC driver bundled in WEB-INF/lib is loaded from
-       the WAR's own classloader, not looked up as a WildFly module.
+    The MSSQL JDBC driver is installed as a WildFly module on the server —
+    it is no longer bundled in the WAR.
 -->
 <jboss-deployment-structure>
     <deployment>
-        <exclude-subsystems>
-            <subsystem name="jpa"/>
-        </exclude-subsystems>
         <dependencies>
-            <module name="javax.api"/>
-            <!-- Re-add Hibernate explicitly — excluding the JPA subsystem above
-                 removes it from the classloader, causing NoClassDefFoundError
-                 for org.hibernate.proxy.HibernateProxy -->
-            <module name="org.hibernate"/>
+            <module name="com.microsoft.sqlserver"/>
         </dependencies>
     </deployment>
 </jboss-deployment-structure>

@@ -32,13 +32,16 @@
         </dependency>
 
         <!--
-            MSSQL JDBC Driver — bundled inside the WAR.
-            Works with both Azure SQL Edge (local Mac) and SQL Server 2019 (EC2 Windows).
+            MSSQL JDBC Driver — scope: provided.
+            The driver is installed as a WildFly module on the server
+            (modules/com/microsoft/sqlserver/main/).
+            WildFly loads it when initialising the EPMDataSource datasource.
         -->
         <dependency>
             <groupId>com.microsoft.sqlserver</groupId>
             <artifactId>mssql-jdbc</artifactId>
             <version>12.4.2.jre11</version>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 

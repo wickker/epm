@@ -8,8 +8,9 @@ import javax.inject.Inject;
 import javax.ws.rs.*;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.annotation.Resource;
+import javax.sql.DataSource;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,16 +23,10 @@ import java.util.Map;
 @RequestScoped
 public class UserResource {
 
-    // -----------------------------------------------------------------------
-    // DB connection details for demo endpoints (direct JDBC)
-    // On Mac:    points to Azure SQL Edge in Docker
-    // On Windows: change to your SQL Server instance (same defaults if you
-    //             followed the setup guide)
-    // -----------------------------------------------------------------------
-    private static final String JDBC_URL =
-            "jdbc:sqlserver://localhost:1433;databaseName=epm_poc;encrypt=false;trustServerCertificate=true";
-    private static final String JDBC_USER = "sa";
-    private static final String JDBC_PASS = "EpmPoc123!";
+    // WildFly-managed datasource — connections come from Agroal pool defined
+    // in standalone.xml. This is what TC4 pool stress monitoring needs.
+    @Resource(lookup = "java:jboss/datasources/EPMDataSource")
+    private DataSource dataSource;
 
     @Inject
     private UserRepository repository;
@@ -97,7 +92,7 @@ public class UserResource {
     @Path("/slow")
     public Response slowQuery() {
         long start = System.currentTimeMillis();
-        try (Connection conn = DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS);
+        try (Connection conn = dataSource.getConnection();
              Statement stmt = conn.createStatement()) {
             // Simulate a slow query — WAITFOR DELAY is SQL Server's sleep equivalent
             // DDTrace will capture this as a db span with the 5s duration
@@ -152,9 +147,11 @@ public class UserResource {
     public Response stressPool() {
         List<Connection> connections = new ArrayList<>();
         try {
-            // Open 15 connections simultaneously
+            // Open 15 connections from the Agroal pool simultaneously.
+            // These come from WildFly's managed datasource — pool exhaustion
+            // will show up in jboss_pool.WaitCount MBean captured by DataKit.
             for (int i = 0; i < 15; i++) {
-                connections.add(DriverManager.getConnection(JDBC_URL, JDBC_USER, JDBC_PASS));
+                connections.add(dataSource.getConnection());
             }
             // Hold them open — other requests queuing during this window shows pool exhaustion
             Thread.sleep(10000);

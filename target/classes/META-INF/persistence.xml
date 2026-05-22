@@ -17,23 +17,19 @@
           - Windows: SQL Server Developer 2019 on localhost:1433
           Both use the same defaults from the setup guide.
     -->
-    <persistence-unit name="epmPU" transaction-type="RESOURCE_LOCAL">
+    <!--
+        JTA = WildFly container manages transactions and the connection pool (Agroal).
+        The datasource is defined in standalone.xml and referenced by JNDI name.
+        This matches how Tagetik (and most EE apps) actually run in production.
+    -->
+    <persistence-unit name="epmPU" transaction-type="JTA">
+        <jta-data-source>java:jboss/datasources/EPMDataSource</jta-data-source>
         <class>com.truewatch.epm.entity.User</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
-            <!-- JDBC connection -->
-            <property name="javax.persistence.jdbc.driver"
-                      value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
-            <property name="javax.persistence.jdbc.url"
-                      value="jdbc:sqlserver://localhost:1433;databaseName=epm_poc;encrypt=false;trustServerCertificate=true"/>
-            <property name="javax.persistence.jdbc.user" value="sa"/>
-            <property name="javax.persistence.jdbc.password" value="EpmPoc123!"/>
-
-            <!-- Hibernate settings -->
             <property name="hibernate.dialect"
                       value="org.hibernate.dialect.SQLServer2012Dialect"/>
-            <!-- auto creates/updates the users table on startup -->
             <property name="hibernate.hbm2ddl.auto" value="update"/>
             <property name="hibernate.show_sql" value="true"/>
             <property name="hibernate.format_sql" value="false"/>
